@@ -1,0 +1,84 @@
+{% extends 'base.html.twig' %}
+{% block title %}Utilisateurs — Wiassurticket{% endblock %}
+{% block page_title %}Utilisateurs <span style="font-size:0.65rem;color:var(--muted);font-family:'DM Mono',monospace;font-weight:400;margin-left:8px;">{{ users|length }} membres</span>{% endblock %}
+
+{% block topbar_actions %}
+  <a href="{{ path('app_register') }}" class="btn-primary">＋ Inviter</a>
+{% endblock %}
+
+{% block styles %}
+<style>
+.users-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:16px; }
+.user-card { background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:20px; transition:border-color 0.2s; }
+.user-card:hover { border-color:var(--border); box-shadow:0 4px 20px rgba(0,0,0,0.2); }
+.user-card-top { display:flex; align-items:center; gap:14px; margin-bottom:16px; }
+.user-avatar-lg { width:48px; height:48px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:1rem; font-weight:700; flex-shrink:0; }
+.user-card-name { font-size:0.92rem; font-weight:700; }
+.user-card-email { font-size:0.72rem; color:var(--muted); font-family:'DM Mono',monospace; margin-top:2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.user-card-meta { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+.user-card-actions { display:flex; gap:8px; margin-top:14px; padding-top:14px; border-top:1px solid var(--border); }
+.btn-sm { flex:1; background:transparent; border:1px solid var(--border); color:var(--muted); font-family:'Syne',sans-serif; font-size:0.7rem; font-weight:600; padding:6px; border-radius:6px; cursor:pointer; transition:all 0.15s; }
+.btn-sm:hover { border-color:var(--accent); color:var(--accent); }
+.btn-sm.danger:hover { border-color:#ef4444; color:#ef4444; }
+.user-joined { font-size:0.62rem; color:var(--muted); font-family:'DM Mono',monospace; margin-top:6px; }
+.inactive-overlay { opacity:0.5; }
+</style>
+{% endblock %}
+
+{% block body %}
+<div class="users-grid">
+  {% for user in users %}
+  <div class="user-card {% if not user.isActive %}inactive-overlay{% endif %}">
+    <div class="user-card-top">
+      <div class="user-avatar-lg" style="background:{{ user.avatarColor }}">{{ user.initials }}</div>
+      <div style="flex:1;min-width:0;">
+        <div class="user-card-name">{{ user.fullName }}</div>
+        <div class="user-card-email">{{ user.email }}</div>
+      </div>
+    </div>
+
+    <div class="user-card-meta">
+      {% if 'ROLE_ADMIN' in user.roles %}
+        <span class="badge badge-admin">Admin</span>
+      {% else %}
+        <span class="badge badge-user">Membre</span>
+      {% endif %}
+      {% if user.isActive %}
+        <span class="badge badge-active">Actif</span>
+      {% else %}
+        <span class="badge badge-inactive">Inactif</span>
+      {% endif %}
+      <span style="font-size:0.62rem;color:var(--muted);font-family:'DM Mono',monospace;">
+        {{ user.tickets|length }} ticket(s)
+      </span>
+    </div>
+
+    <div class="user-joined">
+      Inscrit le {{ user.createdAt ? user.createdAt|date('d/m/Y') : '—' }}
+    </div>
+
+    {% if is_granted('ROLE_ADMIN') and user != app.user %}
+    <div class="user-card-actions">
+      <form method="post" action="{{ path('app_user_toggle', {id: user.id}) }}" style="flex:1">
+        <button type="submit" class="btn-sm" style="width:100%">
+          {% if user.isActive %}Désactiver{% else %}Activer{% endif %}
+        </button>
+      </form>
+      <form method="post" action="{{ path('app_user_role', {id: user.id}) }}" style="flex:1;display:flex;gap:4px">
+        <select name="role" class="form-control" style="font-size:0.68rem;padding:5px 8px;flex:1">
+          <option value="ROLE_USER" {% if 'ROLE_ADMIN' not in user.roles %}selected{% endif %}>Membre</option>
+          <option value="ROLE_ADMIN" {% if 'ROLE_ADMIN' in user.roles %}selected{% endif %}>Admin</option>
+        </select>
+        <button type="submit" class="btn-sm" style="flex:0;padding:6px 10px">✓</button>
+      </form>
+    </div>
+    {% endif %}
+  </div>
+  {% else %}
+  <div class="card" style="grid-column:1/-1;text-align:center;padding:40px;color:var(--muted)">
+    <div style="font-size:2rem;margin-bottom:12px;">◎</div>
+    Aucun utilisateur trouvé.
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

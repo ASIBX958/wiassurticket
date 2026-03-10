@@ -1,0 +1,67 @@
+{% extends 'base.html.twig' %}
+{% block title %}Inscription — FlowDesk{% endblock %}
+
+{% block styles %}
+<style>
+.auth-page { min-height:100vh; display:flex; align-items:center; justify-content:center; background:var(--bg); position:relative; }
+.auth-page::before { content:''; position:absolute; inset:0; background:radial-gradient(ellipse 60% 50% at 50% 0%, rgba(33,201,122,0.1) 0%, transparent 70%); pointer-events:none; }
+.auth-box { background:var(--surface); border:1px solid var(--border); border-radius:20px; padding:40px; width:420px; max-width:95vw; position:relative; z-index:1; animation:slideUp 0.3s ease; }
+@keyframes slideUp { from{opacity:0;transform:translateY(20px);}to{opacity:1;transform:translateY(0);} }
+.auth-header { text-align:center; margin-bottom:28px; }
+.auth-logo { font-size:1.4rem; font-weight:800; letter-spacing:-0.04em; margin-bottom:6px; display:flex; align-items:center; justify-content:center; gap:8px; }
+.auth-logo-dot { width:10px; height:10px; border-radius:50%; background:var(--accent3); box-shadow:0 0 14px var(--accent3); }
+.auth-sub { font-size:0.8rem; color:var(--muted); font-family:'DM Mono',monospace; }
+.auth-submit { width:100%; background:var(--accent3); color:#0d0f14; border:none; padding:12px; border-radius:10px; font-family:'Syne',sans-serif; font-weight:800; font-size:0.9rem; cursor:pointer; transition:all 0.2s; margin-top:8px; }
+.auth-submit:hover { opacity:0.9; box-shadow:0 6px 20px rgba(33,201,122,0.4); transform:translateY(-1px); }
+.auth-footer { text-align:center; margin-top:18px; font-size:0.78rem; color:var(--muted); }
+.auth-footer a { color:var(--accent); text-decoration:none; font-weight:700; }
+.form-row { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+.form-error { font-size:0.72rem; color:#ef4444; margin-top:4px; font-family:'DM Mono',monospace; }
+</style>
+{% endblock %}
+
+{% block auth_body %}
+<div class="auth-page">
+  <div class="auth-box">
+    <div class="auth-header">
+      <div class="auth-logo"><div class="auth-logo-dot"></div> FlowDesk</div>
+      <div class="auth-sub">Créer votre compte</div>
+    </div>
+
+    {{ form_start(form, {'attr': {'novalidate': 'novalidate'}}) }}
+
+    <div class="form-group">
+      <label class="form-label">Nom complet</label>
+      {{ form_widget(form.fullName, {'attr': {'class': 'form-control', 'placeholder': 'Jean Dupont'}}) }}
+      {{ form_errors(form.fullName) }}
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">Email</label>
+      {{ form_widget(form.email, {'attr': {'class': 'form-control', 'placeholder': 'jean@exemple.com'}}) }}
+      {{ form_errors(form.email) }}
+    </div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Mot de passe</label>
+        {{ form_widget(form.plainPassword.first, {'attr': {'class': 'form-control', 'placeholder': '••••••••'}}) }}
+        {{ form_errors(form.plainPassword.first) }}
+      </div>
+      <div class="form-group">
+        <label class="form-label">Confirmer</label>
+        {{ form_widget(form.plainPassword.second, {'attr': {'class': 'form-control', 'placeholder': '••••••••'}}) }}
+      </div>
+    </div>
+
+    {{ form_errors(form.plainPassword) }}
+
+    <button class="auth-submit" type="submit">Créer mon compte →</button>
+    {{ form_end(form) }}
+
+    <div class="auth-footer">
+      Déjà un compte ? <a href="{{ path('app_login') }}">Se connecter</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

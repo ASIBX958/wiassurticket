@@ -1,0 +1,311 @@
+{% extends 'base.html.twig' %}
+{% block title %}Dashboard — Wiassurticket{% endblock %}
+{% block page_title %}{{ project.name }} <span style="font-size:0.65rem;color:var(--muted);font-family:'DM Mono',monospace;font-weight:400;margin-left:8px;">Sprint actif</span>{% endblock %}
+
+{% block topbar_actions %}
+  <button class="btn-primary" @click="openModal(null)" onclick="window.kanbanApp && window.kanbanApp.openModal(null)">＋ Nouveau ticket</button>
+{% endblock %}
+
+{% block styles %}
+<style>
+/* STATS */
+.stats-row { display:flex; gap:10px; margin-bottom:24px; flex-wrap:wrap; }
+.stat-chip { background:var(--surface); border:1px solid var(--border); border-radius:8px; padding:10px 18px; font-size:0.78rem; font-family:'DM Mono',monospace; display:flex; align-items:center; gap:8px; }
+.stat-dot { width:7px; height:7px; border-radius:50%; flex-shrink:0; }
+
+/* BOARD */
+.board { display:grid; grid-template-columns:repeat(3,1fr); gap:18px; align-items:start; }
+@media(max-width:900px){ .board{grid-template-columns:1fr;} }
+
+/* COLUMN */
+.column { background:var(--surface); border:1px solid var(--border); border-radius:14px; overflow:hidden; transition:border-color 0.2s; }
+.column.drag-over { border-color:var(--accent); box-shadow:0 0 0 2px rgba(91,106,245,0.2); }
+.col-header { padding:14px 16px; display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid var(--border); position:relative; }
+.col-header::after { content:''; position:absolute; bottom:0; left:16px; right:16px; height:2px; border-radius:2px; }
+.col-backlog .col-header::after { background:#5b6af5; }
+.col-todo    .col-header::after { background:#f0a500; }
+.col-done    .col-header::after { background:#21c97a; }
+.col-title-wrap { display:flex; align-items:center; gap:8px; }
+.col-icon { width:26px; height:26px; border-radius:6px; display:flex; align-items:center; justify-content:center; font-size:0.85rem; }
+.col-backlog .col-icon { background:rgba(91,106,245,0.15); }
+.col-todo    .col-icon { background:rgba(240,165,0,0.15); }
+.col-done    .col-icon { background:rgba(33,201,122,0.15); }
+.col-name { font-size:0.78rem; font-weight:700; letter-spacing:0.06em; text-transform:uppercase; }
+.col-backlog .col-name { color:#5b6af5; }
+.col-todo    .col-name { color:#f0a500; }
+.col-done    .col-name { color:#21c97a; }
+.col-count { font-family:'DM Mono',monospace; font-size:0.7rem; background:var(--surface2); border:1px solid var(--border); padding:2px 8px; border-radius:20px; color:var(--muted); }
+.tickets-list { padding:12px; display:flex; flex-direction:column; gap:9px; min-height:70px; }
+
+/* TICKET */
+.ticket { background:var(--surface2); border:1px solid var(--border); border-radius:10px; padding:13px; cursor:grab; transition:all 0.2s; position:relative; overflow:hidden; }
+.ticket::before { content:''; position:absolute; left:0; top:0; bottom:0; width:3px; }
+.ticket.p-high::before   { background:#ef4444; }
+.ticket.p-medium::before { background:#f0a500; }
+.ticket.p-low::before    { background:#21c97a; }
+.ticket:hover { border-color:var(--accent); transform:translateY(-2px); box-shadow:0 8px 20px rgba(0,0,0,0.3); }
+.ticket.dragging { opacity:0.35; transform:scale(0.96); }
+.ticket-top { display:flex; align-items:flex-start; justify-content:space-between; margin-bottom:7px; }
+.ticket-ref { font-family:'DM Mono',monospace; font-size:0.62rem; color:var(--muted); letter-spacing:0.05em; }
+.priority-badge { font-size:0.58rem; font-weight:700; letter-spacing:0.08em; text-transform:uppercase; padding:2px 6px; border-radius:4px; }
+.p-high   .priority-badge { background:rgba(239,68,68,0.15);  color:#ef4444; }
+.p-medium .priority-badge { background:rgba(240,165,0,0.15);  color:#f0a500; }
+.p-low    .priority-badge { background:rgba(33,201,122,0.15); color:#21c97a; }
+.ticket-title { font-size:0.85rem; font-weight:600; line-height:1.4; margin-bottom:9px; }
+.ticket-footer { display:flex; align-items:center; justify-content:space-between; }
+.ticket-tag { font-size:0.62rem; font-family:'DM Mono',monospace; background:rgba(91,106,245,0.1); color:#8b97f7; border:1px solid rgba(91,106,245,0.2); padding:2px 7px; border-radius:4px; }
+.ticket-assignee { width:22px; height:22px; border-radius:50%; font-size:0.58rem; font-weight:700; display:flex; align-items:center; justify-content:center; }
+.ticket-actions { display:flex; gap:4px; margin-top:9px; padding-top:9px; border-top:1px solid var(--border); }
+.action-btn { flex:1; background:transparent; border:1px solid var(--border); color:var(--muted); font-size:0.62rem; font-family:'DM Mono',monospace; padding:4px 6px; border-radius:6px; cursor:pointer; transition:all 0.15s; }
+.action-btn:hover { border-color:var(--accent); color:var(--accent); background:rgba(91,106,245,0.08); }
+.action-btn.danger:hover { border-color:#ef4444; color:#ef4444; background:rgba(239,68,68,0.08); }
+
+/* ADD BTN */
+.add-ticket-btn { width:calc(100% - 24px); margin:0 12px 12px; background:transparent; border:1px dashed var(--border); color:var(--muted); font-family:'Syne',sans-serif; font-size:0.75rem; padding:9px; border-radius:8px; cursor:pointer; transition:all 0.2s; display:flex; align-items:center; justify-content:center; gap:5px; }
+.add-ticket-btn:hover { border-color:var(--accent); color:var(--accent); background:rgba(91,106,245,0.05); }
+
+/* EMPTY */
+.empty-state { text-align:center; padding:24px 12px; color:var(--muted); font-size:0.75rem; font-family:'DM Mono',monospace; }
+.empty-icon { font-size:1.6rem; margin-bottom:6px; opacity:0.35; }
+
+/* MODAL */
+.modal-overlay { position:fixed; inset:0; background:rgba(0,0,0,0.72); backdrop-filter:blur(6px); z-index:1000; display:flex; align-items:center; justify-content:center; animation:fadeIn 0.15s; }
+@keyframes fadeIn{from{opacity:0;}to{opacity:1;}}
+.modal { background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:26px; width:420px; max-width:95vw; animation:slideUp 0.2s ease; }
+@keyframes slideUp{from{opacity:0;transform:translateY(14px);}to{opacity:1;transform:translateY(0);}}
+.modal-title { font-size:1rem; font-weight:800; margin-bottom:18px; letter-spacing:-0.02em; }
+.form-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+.modal-footer { display:flex; gap:8px; margin-top:18px; }
+.btn-cancel { flex:1; background:transparent; border:1px solid var(--border); color:var(--muted); font-family:'Syne',sans-serif; font-size:0.8rem; font-weight:600; padding:10px; border-radius:8px; cursor:pointer; transition:all 0.2s; }
+.btn-cancel:hover { border-color:#ef4444; color:#ef4444; }
+.btn-create { flex:2; background:var(--accent); border:none; color:#fff; font-family:'Syne',sans-serif; font-size:0.8rem; font-weight:700; padding:10px; border-radius:8px; cursor:pointer; transition:all 0.2s; }
+.btn-create:hover { background:#7381f7; box-shadow:0 4px 14px rgba(91,106,245,0.35); }
+.btn-create:disabled { opacity:0.4; cursor:not-allowed; }
+
+/* LOADING */
+.loading-dot { display:inline-block; width:6px; height:6px; border-radius:50%; background:var(--accent); animation:blink 1s infinite; }
+@keyframes blink{0%,100%{opacity:0.3;}50%{opacity:1;}}
+</style>
+{% endblock %}
+
+{% block body %}
+<div id="kanban-app">
+  <!-- STATS -->
+  <div class="stats-row">
+    <div class="stat-chip"><div class="stat-dot" style="background:#5b6af5"></div>{{ '{{' }} counts.backlog {{ '}}' }} Backlog</div>
+    <div class="stat-chip"><div class="stat-dot" style="background:#f0a500"></div>{{ '{{' }} counts.todo {{ '}}' }} À faire</div>
+    <div class="stat-chip"><div class="stat-dot" style="background:#21c97a"></div>{{ '{{' }} counts.done {{ '}}' }} Terminé</div>
+    <div class="stat-chip"><div class="stat-dot" style="background:var(--muted)"></div>{{ '{{' }} totalTickets {{ '}}' }} Total</div>
+    <div v-if="loading" class="stat-chip"><div class="loading-dot"></div> Chargement</div>
+  </div>
+
+  <!-- BOARD -->
+  <div class="board">
+    <div v-for="col in columnDefs" :key="col.key"
+         :class="['column', 'col-' + col.key, { 'drag-over': dragOverCol === col.key }]"
+         @dragover.prevent="dragOverCol = col.key"
+         @dragleave="dragOverCol = null"
+         @drop="onDrop(col.key)">
+
+      <!-- HEADER -->
+      <div class="col-header">
+        <div class="col-title-wrap">
+          <div class="col-icon">{{ '{{' }} col.icon {{ '}}' }}</div>
+          <span class="col-name">{{ '{{' }} col.label {{ '}}' }}</span>
+        </div>
+        <span class="col-count">{{ '{{' }} ticketsByStatus(col.key).length {{ '}}' }}</span>
+      </div>
+
+      <!-- TICKETS -->
+      <div class="tickets-list">
+        <div v-if="ticketsByStatus(col.key).length === 0" class="empty-state">
+          <div class="empty-icon">◌</div>Aucun ticket
+        </div>
+        <div v-for="ticket in ticketsByStatus(col.key)" :key="ticket.id"
+             :class="['ticket', 'p-' + ticket.priority, { dragging: draggingId === ticket.id }]"
+             draggable="true"
+             @dragstart="onDragStart(ticket)"
+             @dragend="onDragEnd">
+          <div class="ticket-top">
+            <span class="ticket-ref">{{ '{{' }} ticket.reference {{ '}}' }}</span>
+            <span class="priority-badge">{{ '{{' }} ticket.priority {{ '}}' }}</span>
+          </div>
+          <div class="ticket-title">{{ '{{' }} ticket.title {{ '}}' }}</div>
+          <div class="ticket-footer">
+            <span v-if="ticket.tag" class="ticket-tag">{{ '{{' }} ticket.tag {{ '}}' }}</span>
+            <span v-else></span>
+            <div v-if="ticket.assignee" class="ticket-assignee" :style="{ background: ticket.assignee.color }" :title="ticket.assignee.fullName">{{ '{{' }} ticket.assignee.initials {{ '}}' }}</div>
+          </div>
+          <div class="ticket-actions">
+            <button class="action-btn" @click="moveTicket(ticket, 'prev')" :disabled="col.key === 'backlog'">← Reculer</button>
+            <button class="action-btn" @click="moveTicket(ticket, 'next')" :disabled="col.key === 'done'">Avancer →</button>
+            <button class="action-btn danger" @click="deleteTicket(ticket)">✕</button>
+          </div>
+        </div>
+      </div>
+
+      <button class="add-ticket-btn" @click="openModal(col.key)">＋ Ajouter</button>
+    </div>
+  </div>
+
+  <!-- MODAL -->
+  <div v-if="showModal" class="modal-overlay" @click.self="showModal = false">
+    <div class="modal">
+      <div class="modal-title">✦ Créer un ticket</div>
+
+      <div class="form-group">
+        <label class="form-label">Titre *</label>
+        <input class="form-control" v-model="form.title" placeholder="Ex: Implémenter l'auth JWT..." />
+      </div>
+      <div class="form-group">
+        <label class="form-label">Description</label>
+        <textarea class="form-control" v-model="form.description" placeholder="Détails..."></textarea>
+      </div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label class="form-label">Colonne</label>
+          <select class="form-control" v-model="form.status">
+            <option value="backlog">Backlog</option>
+            <option value="todo">À faire</option>
+            <option value="done">Terminé</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Priorité</label>
+          <select class="form-control" v-model="form.priority">
+            <option value="high">🔴 Haute</option>
+            <option value="medium">🟡 Moyenne</option>
+            <option value="low">🟢 Basse</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label class="form-label">Tag</label>
+          <input class="form-control" v-model="form.tag" placeholder="feature, bug..." />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Assigné à</label>
+          <select class="form-control" v-model="form.assigneeId">
+            <option value="">— Aucun</option>
+            <option v-for="u in users" :key="u.id" :value="u.id">{{ '{{' }} u.fullName {{ '}}' }}</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn-cancel" @click="showModal = false">Annuler</button>
+        <button class="btn-create" :disabled="!form.title.trim() || saving" @click="createTicket">
+          {{ '{{' }} saving ? 'Création...' : 'Créer le ticket' {{ '}}' }}
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const { createApp, ref, reactive, computed, onMounted } = Vue;
+
+const PROJECT_ID = {{ project.id }};
+
+const app = createApp({
+  setup() {
+    const tickets  = ref([]);
+    const users    = ref([]);
+    const loading  = ref(true);
+    const saving   = ref(false);
+    const showModal = ref(false);
+    const dragOverCol = ref(null);
+    const draggingId  = ref(null);
+    let draggingTicket = null;
+
+    const columnDefs = [
+      { key: 'backlog', label: 'Backlog', icon: '◈' },
+      { key: 'todo',    label: 'À faire', icon: '◐' },
+      { key: 'done',    label: 'Terminé', icon: '◉' },
+    ];
+    const colOrder = ['backlog', 'todo', 'done'];
+
+    const form = reactive({ title: '', description: '', status: 'backlog', priority: 'medium', tag: '', assigneeId: '' });
+
+    const ticketsByStatus = (status) => tickets.value.filter(t => t.status === status);
+    const totalTickets = computed(() => tickets.value.length);
+    const counts = computed(() => ({
+      backlog: ticketsByStatus('backlog').length,
+      todo:    ticketsByStatus('todo').length,
+      done:    ticketsByStatus('done').length,
+    }));
+
+    async function loadTickets() {
+      loading.value = true;
+      const res = await fetch(`/api/tickets?project=${PROJECT_ID}`);
+      tickets.value = await res.json();
+      loading.value = false;
+    }
+
+    async function loadUsers() {
+      const res = await fetch('/api/users');
+      users.value = await res.json();
+    }
+
+    function openModal(colKey) {
+      Object.assign(form, { title:'', description:'', status: colKey||'backlog', priority:'medium', tag:'', assigneeId:'' });
+      showModal.value = true;
+    }
+
+    async function createTicket() {
+      if (!form.title.trim()) return;
+      saving.value = true;
+      const res = await fetch('/api/tickets', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...form, projectId: PROJECT_ID }),
+      });
+      const ticket = await res.json();
+      tickets.value.push(ticket);
+      showModal.value = false;
+      saving.value = false;
+    }
+
+    async function moveTicket(ticket, dir) {
+      const ci = colOrder.indexOf(ticket.status);
+      const ni = dir === 'next' ? ci + 1 : ci - 1;
+      if (ni < 0 || ni >= colOrder.length) return;
+      ticket.status = colOrder[ni];
+      await fetch(`/api/tickets/${ticket.id}/status`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: ticket.status }),
+      });
+    }
+
+    async function deleteTicket(ticket) {
+      if (!confirm(`Supprimer "${ticket.title}" ?`)) return;
+      await fetch(`/api/tickets/${ticket.id}`, { method: 'DELETE' });
+      tickets.value = tickets.value.filter(t => t.id !== ticket.id);
+    }
+
+    function onDragStart(ticket) { draggingTicket = ticket; draggingId.value = ticket.id; }
+    function onDragEnd()         { draggingId.value = null; dragOverCol.value = null; }
+    async function onDrop(colKey) {
+      if (!draggingTicket || draggingTicket.status === colKey) { dragOverCol.value = null; return; }
+      await moveTicket(draggingTicket, colKey === colOrder[colOrder.indexOf(draggingTicket.status)+1] ? 'next' : 'prev');
+      draggingTicket.status = colKey;
+      await fetch(`/api/tickets/${draggingTicket.id}/status`, {
+        method:'PATCH', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ status: colKey }),
+      });
+      draggingTicket = null; dragOverCol.value = null;
+    }
+
+    onMounted(() => { loadTickets(); loadUsers(); });
+    window.kanbanApp = { openModal };
+
+    return { tickets, users, loading, saving, showModal, dragOverCol, draggingId, columnDefs, form, ticketsByStatus, totalTickets, counts, openModal, createTicket, moveTicket, deleteTicket, onDragStart, onDragEnd, onDrop };
+  }
+});
+app.mount('#kanban-app');
+</script>
+{% endblock %}
